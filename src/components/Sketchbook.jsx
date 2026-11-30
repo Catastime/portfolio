@@ -89,6 +89,8 @@ const queueModelParse = (task) => {
  * @property {number} [scrollProgress]
  * @property {number} [bookZoom] - 0 to 1, scales book from zoomed-in on image to resting size
  * @property {number} [imgAspect] - natural aspect ratio of the zoom image (w/h)
+ * @property {string} [introSlideY] - translateY for the whole container, e.g. '100%' to
+ * slide the book in from below the viewport (desktop landing transition)
  * @property {(src: string) => void} [onVideoOpen]
  * @property {(set: string[], index: number) => void} [onImageOpen]
  * @property {(set?: 'thesis' | 'bachelor') => void} [onMoreOpen] - which sheet set the MORE overlay shows
@@ -673,6 +675,7 @@ export default function Sketchbook({
   scrollProgress = 0,
   bookZoom = 1,
   imgAspect = 0,
+  introSlideY = '0%',
   onVideoOpen,
   onImageOpen,
   onMoreOpen,
@@ -692,10 +695,11 @@ export default function Sketchbook({
   }, []);
 
   // Scroll-driven page turns with flat zones and turn zones.
-  // bookStart = 0.60, bookEnd = 1.00
+  // The book starts right behind the landing slide (bookStart 0.15) —
+  // the same phases on desktop and mobile.
   // Each spread gets: flat zone (settled) + turn zone (flipping)
   // The last spread has no turn zone after it.
-  const bookStart = 0.60;
+  const bookStart = 0.15;
   const bookEnd = 1.00;
   const bookRange = bookEnd - bookStart;
 
@@ -1535,7 +1539,7 @@ export default function Sketchbook({
     const nextMobilePage = Math.min(pages.length - 1, mobilePage + 1);
     const isTurning = mobileTurnP > 0 && nextMobilePage !== mobilePage;
     return (
-      <div className="sketchbook-container" style={{ '--hole-size': `${pageH * 0.0102}px`, '--page-scale': pageH / (isMobile ? REF_MOBILE_PAGE_H : REF_PAGE_H) }}>
+      <div className="sketchbook-container" style={{ '--hole-size': `${pageH * 0.0102}px`, '--page-scale': pageH / (isMobile ? REF_MOBILE_PAGE_H : REF_PAGE_H), transform: `translateY(${introSlideY})` }}>
         <div
           className="sketchbook-mobile"
           style={{
@@ -1694,7 +1698,7 @@ export default function Sketchbook({
   }, [scrollSpread, mobilePage, isMobile, isTurning, landingTurn, pages, totalSpreads]);
 
 return (
-    <div className="sketchbook-container" style={{ '--hole-size': `${pageH * 0.0102}px`, '--page-scale': pageH / (isMobile ? REF_MOBILE_PAGE_H : REF_PAGE_H) }}>
+    <div className="sketchbook-container" style={{ '--hole-size': `${pageH * 0.0102}px`, '--page-scale': pageH / (isMobile ? REF_MOBILE_PAGE_H : REF_PAGE_H), transform: `translateY(${introSlideY})` }}>
       <div
         className="sketchbook"
         style={{

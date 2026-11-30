@@ -4,7 +4,6 @@ import Dock from '@/components/Dock'
 import Masonry from '@/components/Masonry'
 import DecryptedText from '@/components/DecryptedText'
 import CuttingMat from '@/components/CuttingMat'
-import ScrollSequence from '@/components/ScrollSequence'
 import Sketchbook from '@/components/Sketchbook'
 import { PixelHome, PixelProjects, PixelContact, PixelArrowDownSolid, PixelArrowUp, PixelArrowRight, PixelArrowLeft } from '@/components/PixelIcons'
 import { motion } from 'motion/react'
@@ -979,9 +978,8 @@ function App() {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
-  // Title moves from center of viewport to top during the first 33% of scroll
-  // At progress 0: centered (translateY = ~40vh), at progress 0.33: at top (translateY = 0)
-  const titleMoveEnd = 0.33
+  // Title moves from center of viewport to top, together with the slide
+  const titleMoveEnd = 0.15
   const titleTranslateY = scrollProgress <= titleMoveEnd
     ? `${(1 - scrollProgress / titleMoveEnd) * 40}vh`
     : '0vh'
@@ -1169,19 +1167,24 @@ function App() {
   }, [atLanding, arrowVisible, landingClickStep, arrowOffset, arrowRotation])
 
   // Book page turn arrows — visible when the book is visible
-  // The book scroll range is 0.60-1.00, with flat zones and turn zones
-  const bookStart = 0.60
+  // The old start page (dither, title, arrow, no photo) holds at the top;
+  // the first scroll fades the mat in and slides the book up from below.
+  // The phases are the same on desktop and mobile.
+  const bookStart = 0.15
   const bookEnd = 1.00
   const bookRange = bookEnd - bookStart
 
-  // The intro slide runs 0-0.33; the zoom-out overlaps its tail from 0.15.
-  // The photo is always the book's own image item (no separate layer), and
-  // Sketchbook's clip edge tracks the slide so the page above the photo
-  // reveals at its natural zoom rate — slide and zoom run at the same time.
-  const zoomStart = 0.15
-  const zoomT = scrollProgress <= zoomStart ? 0 : scrollProgress >= bookStart ? 1 : (scrollProgress - zoomStart) / (bookStart - zoomStart)
-  // The cutting mat appears behind the book as the zoom-out begins
-  const matVisible = scrollProgress > zoomStart
+  // No photo, no zoom — the book always sits at resting size; on the start
+  // page it waits below the viewport and slides up onto the fading mat
+  const slideStart = 0.005
+  const slideEnd = 0.15
+  const matFadeEnd = 0.07
+  const bookSlideStart = 0.035
+  const zoomT = 1
+  // The mat fades in over the dither; the book follows, sliding up onto it
+  const matOpacity = Math.max(0, Math.min(1, (scrollProgress - slideStart) / (matFadeEnd - slideStart)))
+  const bookSlideT = Math.max(0, Math.min(1, (scrollProgress - bookSlideStart) / (slideEnd - bookSlideStart)))
+  const bookSlideY = `${100 * (1 - bookSlideT)}%`
   const totalSpreads = Math.ceil(bookPages.length / 2)
   const flatRatio = 0.35
 
@@ -1449,10 +1452,9 @@ function App() {
     smoothScrollTo(max * targets[step], duration)
   }
 
-  // Auto-play rolls the whole sequence through — image slide-up, zoom-out,
-  // book reveal — without stopping on the full-size picture
+  // Auto-play slides mat and book in from below, straight to the CV spread
   const autoPlay = () => {
-    scrollToStep('book', 3500)
+    scrollToStep('book', 1000)
   }
 
   // Go back to the landing
@@ -1612,7 +1614,9 @@ function App() {
       />
 
       {/* Scroll spacer — gives the document scrollable height for the sequence */}
-      <div className="h-[700vh] w-full" />
+      {/* Scroll spacer — the landing slide + 240vh of book turning
+          (the old per-spread distance, desktop and mobile alike) */}
+      <div className="h-[382vh] w-full" />
 
       {/* Fixed background layers */}
       <div className="fixed inset-0 z-0 pointer-events-none">
@@ -1629,29 +1633,26 @@ function App() {
         />
       </div>
 
-      {/* Mobile intro image layer — on desktop the book itself is the intro */}
-      {isMobileViewport && <ScrollSequence />}
-
-      {/* Cutting mat — behind the image, appears when zoom-out starts */}
+      {/* Cutting mat — fades in first, alone; the book slides up onto it */}
       <div
         className="fixed inset-0 z-5"
         style={{
-          opacity: matVisible ? 1 : 0,
-          transition: 'opacity 0.6s ease',
-          pointerEvents: matVisible ? 'auto' : 'none',
+          opacity: matOpacity,
+          pointerEvents: matOpacity > 0.5 ? 'auto' : 'none',
         }}
       >
         <CuttingMat startCm={7} />
       </div>
 
-      {/* Sketchbook — always mounted: at max zoom it is the intro image,
-          slides up, then zooms out onto the cutting mat */}
+      {/* Sketchbook — always mounted: it waits below the viewport on the
+          start page and slides up onto the fading mat (no zoom, no photo) */}
       <Sketchbook
         pages={bookPages}
         visible={true}
         scrollProgress={scrollProgress}
         bookZoom={zoomT}
         imgAspect={imgAspect}
+        introSlideY={bookSlideY}
         onVideoOpen={setVideoOverlay}
         onMoreOpen={(set?: 'thesis' | 'bachelor') => { setMoreSet(set || 'thesis'); setMoreZoomed(null); setMoreOverlay(true) }}
         onImageOpen={(set, idx) => { setImageOverlay(set); setImageOverlayIdx(idx) }}
